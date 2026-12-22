@@ -88,7 +88,7 @@ export default async function Home() {
 						title="In stock now"
 						action={<SectionLink href="/cars">See all cars</SectionLink>}
 					/>
-					<div className="grid gap-4 md:grid-cols-2 md:gap-5 lg:grid-cols-3">
+					<div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-5 lg:grid-cols-3">
 						{featuredCars.map((car) => (
 							<CarCard key={car.id} car={car} />
 						))}

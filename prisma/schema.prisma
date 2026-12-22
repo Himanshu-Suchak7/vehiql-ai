@@ -7,6 +7,8 @@
 generator client {
   provider = "prisma-client-js"
   output   = "../lib/generated/prisma"
+  // "native" is your machine; the other is the Linux that Vercel runs.
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
 }
 
 datasource db {
@@ -26,6 +28,8 @@ model User {
   updated_at DateTime @updatedAt
   saved_cars       Saved_Cars[]
   test_drive_bookings Test_Drive_Booking[]
+  inquiries        Car_Inquiry[]
+  trade_ins        TradeIn[]
 }
 enum User_Role {
   USER
@@ -36,7 +40,7 @@ model Cars{
   make String
   model String
   year Int
-  price Decimal @db.Decimal(10,2)
+  price Decimal @db.Decimal(12, 2)
   mileage Int
   color String
   fuel_type String
@@ -44,11 +48,18 @@ model Cars{
   body_type String
   description String
   seating_capacity Int?
+  engine String?
+  horsepower Int?
+  torque_nm Int?
+  zero_to_hundred Float? //seconds, 0-100 km/h
+  top_speed_kmh Int?
+  drivetrain String? //FWD, RWD, AWD or 4x4
   status Car_Status @default(AVAILABLE)
   featured Boolean @default(false)
   images String[] //array of links/urls of images from supabase storage
   saved_by       Saved_Cars[]
   test_drive_bookings Test_Drive_Booking[]
+  inquiries      Car_Inquiry[]
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
 
@@ -140,4 +151,66 @@ enum Booking_Status {
   COMPLETED
   CANCELLED
   NO_SHOW
+}
+
+model Car_Inquiry {
+  id           String         @id @default(uuid())
+  car_id       String
+  car          Cars           @relation(fields: [car_id], references: [id], onDelete: Cascade)
+  user_id      String?
+  user         User?          @relation(fields: [user_id], references: [id], onDelete: SetNull)
+  name         String
+  email        String
+  phone        String?
+  offer_amount Decimal?       @db.Decimal(12, 2)
+  message      String
+  status       Inquiry_Status @default(OPEN)
+  created_at   DateTime       @default(now())
+  updated_at   DateTime       @updatedAt
+
+  @@index([car_id])
+  @@index([user_id])
+  @@index([status])
+}
+
+enum Inquiry_Status {
+  OPEN
+  REPLIED
+  CLOSED
+}
+
+model TradeIn {
+  id            String         @id @default(uuid())
+  user_id       String
+  user          User           @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  make          String
+  model         String
+  year          Int
+  mileage       Int
+  condition     String
+  phone         String?
+  notes         String?
+  images        String[]
+  estimate_low  Int?
+  estimate_high Int?
+  estimate_note String?
+  status        TradeIn_Status @default(PENDING)
+  created_at    DateTime       @default(now())
+  updated_at    DateTime       @updatedAt
+
+  @@index([user_id])
+  @@index([status])
+}
+
+enum TradeIn_Status {
+  PENDING
+  REVIEWED
+  CLOSED
+}
+
+// Admin-editable text and settings for the public pages. One row, id "site".
+model SiteContent {
+  id         String   @id
+  data       Json
+  updated_at DateTime @updatedAt
 }

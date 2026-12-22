@@ -13,10 +13,10 @@ const AdminLayout = async ({ children }) => {
 	return (
 		<div className="h-full">
 			<Header isAdminPage={true} />
-			<div className="flex h-full w-56 flex-col top-20 fixed inset-y-0 z-50">
+			<div className="md:fixed md:bottom-3 md:left-3 md:top-[5.75rem] md:z-30 md:flex md:w-56 md:flex-col md:overflow-y-auto">
 				<Sidebar />
 			</div>
-			<main className="md:pl-56 pt-[80px] h-full">{children}</main>
+			<main className="h-full px-4 py-6 md:pl-64 md:pr-6">{children}</main>
 		</div>
 	);
 };

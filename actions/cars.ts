@@ -1,13 +1,17 @@
 "use server";
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { withoutDashes } from "@/lib/plain-text";
+import { askGemini } from "@/lib/gemini";
+import { requireAdmin } from "@/lib/require-admin";
 import { auth } from '@clerk/nextjs/server';
 import { db } from '@/lib/prisma';
 import { v4 as uuidv4 } from "uuid";
-import { cookies } from 'next/headers';
-import { createClient } from '@/lib/supabase';
 import { revalidatePath } from "next/cache";
 import { serializeCarData } from "@/lib/helper";
+import { parseSpecs, type SpecValues } from "@/lib/specs";
+import { deleteCarImages, uploadCarImages } from "@/lib/storage";
 
+// Every action here is admin-only. Server actions are public endpoints, so the
+// admin layout's check does not protect them.
 // Function to convert image to base64
 async function fileToBase64(file: File | Blob) {
     const bytes = await file.arrayBuffer();
@@ -17,13 +21,13 @@ async function fileToBase64(file: File | Blob) {
 
 export async function processCarImageWithAI(file: File) {
     try {
+        await requireAdmin();
+
         // check if gemini api is available or not
         if (!process.env.GEMINI_API_KEY) {
             throw new Error("Gemini API is not configured properly")
         }
-        const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-        const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
-
+        
         const base64Image = await fileToBase64(file);
 
         const imagePart = {
@@ -42,8 +46,9 @@ export async function processCarImageWithAI(file: File) {
       6. Mileage
       7. Fuel type (your best guess)
       8. Transmission type (your best guess)
-      9. Price (your best guess and must be in USD, no range and no $ symbol appended also must be in string (e.g., "14500"))
+      9. Price (your best guess and the on-road used or new price in India, must be in Indian rupees, no range and no ₹ symbol appended also must be in string (e.g., "850000"))
       9. Short Description as to be added to a car listing
+      10. Performance specs for this make, model and year: engine, power in hp, torque in Nm, 0-100 km/h time in seconds, top speed in km/h, and drivetrain (one of FWD, RWD, AWD, 4x4). Leave a value as "" when you are not sure.
 
       Format your response as a clean JSON object with these fields:
       {
@@ -57,6 +62,12 @@ export async function processCarImageWithAI(file: File) {
         "fuelType": "",
         "transmission": "",
         "description": "",
+        "engine": "",
+        "horsepower": "",
+        "torque_nm": "",
+        "zero_to_hundred": "",
+        "top_speed_kmh": "",
+        "drivetrain": "",
         "confidence": 0.0
       }
 
@@ -64,13 +75,13 @@ export async function processCarImageWithAI(file: File) {
       Only respond with the JSON object, nothing else.
     `;
 
-        const result = await model.generateContent([imagePart, prompt]);
+        const result = await askGemini([imagePart, prompt]);
         const response = await result.response;
         const text = response.text();
         const cleanedText = text.replace(/```(?:json)?\n?/g, "").trim();
 
         try {
-            const carDetails = JSON.parse(cleanedText);
+            const carDetails = JSON.parse(withoutDashes(cleanedText));
             const requiredFields = [
                 "make",
                 "model",
@@ -112,61 +123,10 @@ export async function processCarImageWithAI(file: File) {
 
 export async function addCar({ carData, images }) {
     try {
-        const { userId } = await auth();
-        if (!userId) throw new Error("Unauthorized");
-
-        const user = await db.user.findUnique({
-            where: { clerk_user_id: userId },
-        });
-
-        if (!user) throw new Error("User not found");
+        await requireAdmin();
 
         const carId = uuidv4();
-        const folderPath = `cars/${carId}`;
-
-        const cookieStore = cookies()
-        const supabase = await createClient(cookieStore)
-
-        const imageUrls = [];
-
-        for (let i = 0; i < images.length; i++) {
-            const base64Data = images[i];
-
-            // Skip if image data is not valid
-            if (!base64Data || !base64Data.startsWith("data:image/")) {
-                console.warn("Skipping invalid image data");
-                continue;
-            }
-
-            // Extract the base64 part (remove the data:image/xyz;base64, prefix)
-            const base64 = base64Data.split(",")[1];
-            const imageBuffer = Buffer.from(base64, "base64");
-
-            // Determine file extension from the data URL
-            const mimeMatch = base64Data.match(/data:image\/([a-zA-Z0-9]+);/);
-            const fileExtension = mimeMatch ? mimeMatch[1] : "jpeg";
-
-            // Create filename
-            const fileName = `image-${Date.now()}-${i}.${fileExtension}`;
-            const filePath = `${folderPath}/${fileName}`;
-
-            // Upload the file buffer directly
-            const { data, error } = await supabase.storage
-                .from("car-images")
-                .upload(filePath, imageBuffer, {
-                    contentType: `image/${fileExtension}`,
-                });
-
-            if (error) {
-                console.error("Error uploading image:", error);
-                throw new Error(`Failed to upload image: ${error.message}`);
-            }
-
-            // Get the public URL for the uploaded file
-            const publicUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/car-images/${filePath}`; // disable cache in config
-
-            imageUrls.push(publicUrl);
-        }
+        const imageUrls = await uploadCarImages(carId, images);
 
         if (imageUrls.length === 0) {
             throw new Error("No valid images were uploaded.");
@@ -186,6 +146,7 @@ export async function addCar({ carData, images }) {
                 transmission: carData.transmission,
                 body_type: carData.bodyType,
                 seating_capacity: carData.seats,
+                ...parseSpecs(carData),
                 description: carData.description,
                 status: carData.status,
                 featured: carData.featured,
@@ -205,16 +166,9 @@ export async function addCar({ carData, images }) {
 
 export async function getCars(search = "") {
     try {
-        const { userId } = await auth();
-        if (!userId) throw new Error("Unauthorized");
+        await requireAdmin();
 
-        const user = await db.user.findUnique({
-            where: { clerk_user_id: userId },
-        });
-
-        if (!user) throw new Error("User not found");
-
-        let where = {};
+        let where: any = {};
 
         if (search) {
             where.OR = [
@@ -228,7 +182,7 @@ export async function getCars(search = "") {
             where,
             orderBy: {created_at: "desc"},
         })
-        const serializedCars = cars.map(serializeCarData)
+        const serializedCars = cars.map((car) => serializeCarData(car))
 
         return {
             success: true,
@@ -245,14 +199,7 @@ export async function getCars(search = "") {
 
 export async function deleteCar(id) {
     try {
-    const { userId } = await auth();
-        if (!userId) throw new Error("Unauthorized");
-
-        const user = await db.user.findUnique({
-            where: { clerk_user_id: userId },
-        });
-
-        if (!user) throw new Error("User not found");
+    await requireAdmin();
 
         // First, fetch the car to get its images
         const car = await db.cars.findUnique({
@@ -271,29 +218,7 @@ export async function deleteCar(id) {
             where: {id},
         });
 
-        try {
-            const cookieStore = cookies()
-            const supabase = await createClient(cookieStore)
-
-            const filePaths = car.images.map(()=>{
-                const url = new URL(imageUrl);
-                const pathMatch = url.pathname.match(/\/car-images\/(.*)/);
-                return pathMatch ? pathMatch[1] : null;
-            }).filter(Boolean);
-
-            if (filePaths.length>0) {
-                const {error} = await supabase.storage
-                .from("car-images")
-                .remove(filePaths);
-
-                if(error) {
-                    console.error("Error deleting images:", error);
-                    // We continue even if image deletion fails
-                }
-            }
-        } catch (storageError) {
-            console.error("Error with storage operations:", storageError)
-        }
+        await deleteCarImages(car.images);
 
         revalidatePath("/admin/cars");
         return {
@@ -310,15 +235,8 @@ export async function deleteCar(id) {
 
 export async function updateCarStatus(id, {status, featured}) {
     try {    
-        const { userId } = await auth();
-            if (!userId) throw new Error("Unauthorized");
-
-            const user = await db.user.findUnique({
-                where: { clerk_user_id: userId },
-            });
-
-            if (!user) throw new Error("User not found");
-            const updateData = {};
+        await requireAdmin();
+            const updateData: any = {};
 
             if(status !== undefined) {
                 updateData.status = status;
@@ -345,4 +263,14 @@ export async function updateCarStatus(id, {status, featured}) {
             error: error.message,
         }
     }
+}
+export async function updateCarSpecs(id: string, specs: SpecValues) {
+    await requireAdmin();
+
+    await db.cars.update({ where: { id }, data: parseSpecs(specs) });
+
+    revalidatePath("/admin/cars");
+    revalidatePath(`/cars/${id}`);
+
+    return { success: true };
 }

@@ -9,7 +9,7 @@ export const metadata = {
 const AddCars = () => {
 	return (
 		<div className="p-6">
-			<h1 className="text-2xl font-bold mb-6">Add New Car</h1>
+			<h1 className="display text-2xl sm:text-3xl mb-6">Add New Car</h1>
 			<AddCarForm />
 		</div>
 	);

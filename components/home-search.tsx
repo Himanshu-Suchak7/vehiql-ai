@@ -1,19 +1,25 @@
 "use client";
+
+import { GlassInput } from "@/components/liquid-glass/glass-input";
 import React, { useEffect, useState } from "react";
-import { Input } from "./ui/input";
-import { Camera, Search, Upload } from "lucide-react";
-import { Button } from "./ui/button";
-import { useDropzone } from "react-dropzone";
-import { toast } from "sonner";
 import { useRouter } from "next/navigation";
-import useFetch from "@/hooks/use-fetch";
+import { useDropzone } from "react-dropzone";
+import { Camera, Loader2, Search, Upload, X } from "lucide-react";
 import { processImageSearch } from "@/actions/home";
+import { GlassButton } from "@/components/liquid-glass";
+import {
+	GlassPopover,
+	GlassPopoverContent,
+	GlassPopoverTitle,
+	GlassPopoverTrigger,
+} from "@/components/liquid-glass/glass-popover";
+import { toast } from "@/components/liquid-glass/glass-toast";
+import useFetch from "@/hooks/use-fetch";
 
 const HomeSearch = () => {
 	const [searchTerm, setSearchTerm] = useState("");
-	const [isImageSearchActive, setIsImageSearchActive] = useState(false);
 	const [imagePreview, setImagePreview] = useState("");
-	const [searchImage, setSearchImage] = useState(null);
+	const [searchImage, setSearchImage] = useState<File | null>(null);
 	const [isUploading, setIsUploading] = useState(false);
 
 	const router = useRouter();
@@ -25,30 +31,28 @@ const HomeSearch = () => {
 		error: processError,
 	} = useFetch(processImageSearch);
 
-	const handleTextSubmit = async (e) => {
+	const handleTextSubmit = async (e: React.FormEvent) => {
 		e.preventDefault();
 		if (!searchTerm.trim()) {
-			toast.error("Please enter a valid search term.");
+			toast.error("Enter a make, model, or keyword");
 			return;
 		}
-		router.push(`/cars?search=${encodeURIComponent(searchTerm)}`);
+		router.push(`/cars?search=${encodeURIComponent(searchTerm.trim())}`);
 	};
 
-	const handleImageSearch = async (e) => {
+	const handleImageSearch = async (e: React.FormEvent) => {
 		e.preventDefault();
 		if (!searchImage) {
-			toast.error("Please Upload an Image first.");
+			toast.error("Upload a vehicle photo first");
 			return;
 		}
-
-		// Add AI search logic
 		await processImageFn(searchImage);
 	};
 
 	useEffect(() => {
 		if (processError) {
 			toast.error(
-				"Failed to analyze image:)" + processError.message || "Unknown Error"
+				"Failed to analyze image: " + (processError.message || "Unknown Error")
 			);
 		}
 	}, [processError]);
@@ -59,137 +63,151 @@ const HomeSearch = () => {
 			if (processResult.data.make) params.set("make", processResult.data.make);
 			if (processResult.data.bodyType)
 				params.set("bodyType", processResult.data.bodyType);
-			if (processResult.data.color)
-				params.set("color", processResult.data.color);
-
+			if (processResult.data.color) params.set("color", processResult.data.color);
 			router.push(`/cars?${params.toString()}`);
 		}
-	}, [processResult]);
+	}, [processResult, router]);
 
-	const onDrop = (acceptedFiles) => {
+	const onDrop = (acceptedFiles: File[]) => {
 		const file = acceptedFiles[0];
+		if (!file) return;
 
-		if (file) {
-			if (file.size > 5 * 1024 * 1024) {
-				toast.error("Image size must be less than 5MB.");
-				return;
-			}
-			setIsUploading(true);
-			setSearchImage(file);
-
-			const reader = new FileReader();
-			reader.onloadend = () => {
-				setImagePreview(reader.result);
-				setIsUploading(false);
-				toast.success("Image Uploaded Successfully.");
-			};
-			reader.onerror = () => {
-				setIsUploading(false);
-				toast.error("Failed to read the image.");
-			};
-			reader.readAsDataURL(file);
+		if (file.size > 5 * 1024 * 1024) {
+			toast.error("Image size must be under 5MB");
+			return;
 		}
+
+		setIsUploading(true);
+		setSearchImage(file);
+
+		const reader = new FileReader();
+		reader.onloadend = () => {
+			setImagePreview((reader.result as string) || "");
+			setIsUploading(false);
+		};
+		reader.onerror = () => {
+			setIsUploading(false);
+			toast.error("Failed to read image");
+		};
+		reader.readAsDataURL(file);
 	};
-	const { getRootProps, getInputProps, isDragActive, isDragReject } =
-		useDropzone({
-			onDrop,
-			accept: {
-				"image/*": [".png", ".jpg", ".jpeg", ".webp"],
-			},
-			maxFiles: 1,
-		});
+
+	const { getRootProps, getInputProps, isDragActive } = useDropzone({
+		onDrop,
+		accept: { "image/*": [".png", ".jpg", ".jpeg", ".webp"] },
+		maxFiles: 1,
+	});
 
 	return (
-		<div>
-			<form onSubmit={handleTextSubmit}>
-				<div className="relative flex items-center">
-					<Search className="absolute left-3 w-5 h-5" />
-					<Input
-						type="text"
-						placeholder="Enter make, model, or use our AI Image Search..."
+		<div className="w-full max-w-2xl mx-auto">
+			<form onSubmit={handleTextSubmit} className="flex min-w-0 items-center gap-2">
+				<GlassInput
+						id="home-search-input"
+						name="search"
+						aria-label="Search cars"
+						placeholder="Porsche, Model 3, SUV..."
 						value={searchTerm}
 						onChange={(e) => setSearchTerm(e.target.value)}
-						className="pl-10 pr-12 py-6 w-full rounded-full border-gray-300 bg-white/95 backdrop-blur-sm"
-					/>
-
-					{/* Image Search Button */}
-					<div className="absolute right-[100px]">
-						<Camera
-							size={35}
-							onClick={() => setIsImageSearchActive(!isImageSearchActive)}
-							className="cursor-pointer rounded-xl p-1.5"
-							style={{
-								background: isImageSearchActive ? "black" : "",
-								color: isImageSearchActive ? "white" : "",
-							}}
-						/>
-					</div>
-
-					<Button type="submit" className="absolute right-2 rounded-full">
-						Search
-					</Button>
-				</div>
+						start={<Search className="h-4 w-4" />}
+					clearable={false}
+					size="lg"
+					className="min-w-0 flex-1"
+				/>
+				<GlassButton type="submit" material="tinted" className="shrink-0 bg-primary px-4 text-white">
+					Search
+				</GlassButton>
 			</form>
 
-			{isImageSearchActive && (
-				<div className="mt-4">
-					<form onSubmit={handleImageSearch}>
-						<div className="border-2 border-dashed border-gray-300 rounded-3xl p-6 text-center">
-							{imagePreview ? (
-								<div className="flex flex-col items-center">
+			<div className="mt-3 flex justify-center">
+				<GlassPopover>
+					<GlassPopoverTrigger className="h-auto min-h-14 w-full max-w-sm justify-start whitespace-normal py-2 pl-2 pr-5 text-left">
+						<span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-white">
+							<Camera className="size-5" />
+						</span>
+						<span className="min-w-0 flex-1">
+							<span className="block text-sm font-bold">Search by photo</span>
+							<span className="block text-xs text-muted-foreground">
+								Snap any car, AI finds matches
+							</span>
+						</span>
+						<span className="shrink-0 rounded-full bg-foreground px-2 py-0.5 text-[11px] font-bold text-background">
+							AI
+						</span>
+					</GlassPopoverTrigger>
+					<GlassPopoverContent className="w-[min(22rem,calc(100vw-1.5rem))] text-left">
+						<GlassPopoverTitle>Search by photo</GlassPopoverTitle>
+					<form onSubmit={handleImageSearch} className="space-y-3">
+						{imagePreview ? (
+							<div className="relative rounded-2xl overflow-hidden bg-muted p-3 flex items-center justify-between gap-3">
+								<div className="flex items-center gap-3 min-w-0">
+									{/* eslint-disable-next-line @next/next/no-img-element */}
 									<img
 										src={imagePreview}
-										alt="car preview"
-										className="h-40 object-contain mb-4"
+										alt="Selected car"
+										className="h-14 w-20 object-cover rounded-xl shrink-0"
 									/>
-									<Button
-										variant={"outline"}
-										onClick={() => {
-											setSearchImage(null);
-											setImagePreview("");
-											toast.info("Image Removed");
-										}}
-									>
-										Remove Image
-									</Button>
-								</div>
-							) : (
-								<div {...getRootProps()} className="cursor-pointer">
-									<input {...getInputProps()} />
-									<div className="flex flex-col items-center">
-										<Upload className="h-12 w-12 text-gray-400 mb-2" />
-										<p className="text-gray-500 mb-2">
-											{isDragActive && !isDragReject
-												? "Leave the file here to upload"
-												: "Drag & drop a car image or click to select"}
+									<div className="min-w-0">
+										<p className="text-sm font-medium text-foreground truncate">
+											{searchImage?.name}
 										</p>
-										{isDragReject && (
-											<p className="text-red-500 mb-2">Invalid Image type</p>
-										)}
-										<p className="text-gray-400 text-sm">
-											Supports: JPG, JPEG, PNG (max 5MB)
+										<p className="text-xs text-muted-foreground">
+											Ready for visual matching
 										</p>
 									</div>
 								</div>
-							)}
-						</div>
-						{imagePreview && (
-							<Button
-								type="submit"
-								className="w-full mt-2"
-								disabled={isUploading || isProcessing}
+								<GlassButton
+									type="button"
+									aria-label="Remove photo"
+									onClick={() => {
+										setSearchImage(null);
+										setImagePreview("");
+									}}
+									className="size-9 p-0"
+								>
+									<X className="h-4 w-4" />
+								</GlassButton>
+							</div>
+						) : (
+							<div
+								{...getRootProps()}
+								className="border border-dashed border-foreground/10 rounded-2xl p-6 text-center cursor-pointer hover:bg-foreground/5/[0.02] transition"
 							>
-								{isUploading
-									? "Uploading..."
-									: isProcessing
-									? "Analyzing Image..."
-									: "Search with this image"}
-							</Button>
+								<input {...getInputProps()} />
+								<Upload className="h-6 w-6 mx-auto mb-2 text-muted-foreground" />
+								<p className="text-sm font-medium text-foreground">
+									{isDragActive
+										? "Drop photo to match"
+										: "Upload or snap a car photo"}
+								</p>
+								<p className="text-xs text-muted-foreground mt-1">
+									Matches make, body type, and color • Max 5MB
+								</p>
+							</div>
+						)}
+
+						{imagePreview && (
+							<GlassButton
+								type="submit"
+								disabled={Boolean(isUploading || isProcessing)}
+								material="tinted"
+								className="w-full bg-foreground text-white"
+							>
+								{isProcessing ? (
+									<span className="flex items-center justify-center gap-2">
+										<Loader2 className="h-4 w-4 animate-spin" />
+										Analyzing vehicle...
+									</span>
+								) : (
+									"Find Matching Cars"
+								)}
+							</GlassButton>
 						)}
 					</form>
-				</div>
-			)}
+					</GlassPopoverContent>
+				</GlassPopover>
+			</div>
 		</div>
 	);
 };
+
 export default HomeSearch;

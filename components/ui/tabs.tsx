@@ -3,6 +3,7 @@
 import * as React from "react"
 import * as TabsPrimitive from "@radix-ui/react-tabs"
 
+import { GlassLens } from "@/components/liquid-glass";
 import { cn } from "@/lib/utils"
 
 function Tabs({

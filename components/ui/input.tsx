@@ -1,21 +1,32 @@
-import * as React from "react"
+"use client";
 
-import { cn } from "@/lib/utils"
+import * as React from "react";
+import { GlassInput } from "@/components/liquid-glass/glass-input";
+import { cn } from "@/lib/utils";
 
-function Input({ className, type, ...props }: React.ComponentProps<"input">) {
-  return (
-    <input
-      type={type}
-      data-slot="input"
-      className={cn(
-        "file:text-foreground placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground dark:bg-input/30 border-input flex h-9 w-full min-w-0 rounded-md border bg-transparent px-3 py-1 text-base shadow-xs transition-[color,box-shadow] outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm",
-        "focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]",
-        "aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive",
-        className
-      )}
-      {...props}
-    />
-  )
+// Fields are tinted library glass: it paints its own colour, so it never has to
+// photograph the page behind it, and it casts no shadow. Cheap and identical everywhere.
+const FLAT = { shadow: 0 };
+
+// Width and margin classes belong to the glass field, not the <input> inside it.
+function Input({
+	className,
+	type,
+	size: _size,
+	start,
+	...props
+}: React.ComponentProps<"input"> & { start?: React.ReactNode }) {
+	return (
+		<GlassInput
+			type={type}
+			start={start}
+			clearable={false}
+			material="tinted"
+			optics={FLAT}
+			className={cn("w-full border border-foreground/10 bg-white text-foreground focus-within:ring-2 focus-within:ring-ring", className)}
+			{...(props as object)}
+		/>
+	);
 }
 
-export { Input }
+export { Input };

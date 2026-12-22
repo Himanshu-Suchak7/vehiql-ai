@@ -3,6 +3,7 @@
 import * as React from "react"
 import * as SliderPrimitive from "@radix-ui/react-slider"
 
+import { RangeSlider } from "@/components/liquid-glass/controls/RangeSlider"
 import { cn } from "@/lib/utils"
 
 function Slider({
@@ -53,7 +54,7 @@ function Slider({
         <SliderPrimitive.Thumb
           data-slot="slider-thumb"
           key={index}
-          className="border-primary bg-background ring-ring/50 block size-4 shrink-0 rounded-full border shadow-sm transition-[color,box-shadow] hover:ring-4 focus-visible:ring-4 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50"
+          className="block h-7 w-10 shrink-0 cursor-grab rounded-full border border-white bg-white/60 shadow-[inset_0_1px_0_#fff,0_4px_14px_rgb(20_30_60/0.25)] backdrop-blur-sm transition-transform focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden active:scale-125 disabled:pointer-events-none disabled:opacity-50"
         />
       ))}
     </SliderPrimitive.Root>

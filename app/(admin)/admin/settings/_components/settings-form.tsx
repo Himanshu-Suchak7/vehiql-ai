@@ -1,5 +1,13 @@
 "use client";
 import {
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogFooter,
+	DialogHeader,
+	DialogTitle,
+} from "@/components/ui/dialog";
+import {
 	getDealershipInfo,
 	saveWorkingHours,
 	getUsers,
@@ -38,7 +46,7 @@ import {
 	UserX,
 } from "lucide-react";
 import React, { useEffect, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/components/liquid-glass/glass-toast";
 
 const DAYS = [
 	{ value: "MONDAY", label: "Monday" },
@@ -167,28 +175,13 @@ const SettingsForm = () => {
 		}
 	}, [saveResult, updateRoleResult]);
 
-	const handleMakeAdmin = async (user) => {
-		if (
-			confirm(
-				`Are you sure you want to give admin privileges to ${
-					user.name || user.email
-				}? Admin users can manage all aspects of dealership.`
-			)
-		) {
-			await updateRole(user.id, "ADMIN");
-		}
-	};
-
-	const handleRemoveAdmin = async (user) => {
-		if (
-			confirm(
-				`Are you sure you want to remove admin privilages from ${
-					user.name || user.email
-				}? They will no longer be able to access the admin dashboard.`
-			)
-		) {
-			await updateRole(user.id, "USER");
-		}
+	const [roleChange, setRoleChange] = useState<any>(null);
+	const handleMakeAdmin = (user) => setRoleChange({ user, role: "ADMIN" });
+	const handleRemoveAdmin = (user) => setRoleChange({ user, role: "USER" });
+	const confirmRoleChange = async () => {
+		const { user, role } = roleChange;
+		setRoleChange(null);
+		await updateRole(user.id, role);
 	};
 
 	const filteredUsers = usersData?.success
@@ -226,7 +219,7 @@ const SettingsForm = () => {
 									return (
 										<div
 											key={day.value}
-											className="grid grid-cols-12 gap-4 items-center py-3 px-4 rounded-lg hover:bg-slate-50"
+											className="grid grid-cols-12 gap-4 items-center py-3 px-4 rounded-lg hover:bg-foreground/5"
 										>
 											<div className="col-span-3 md:col-span-2">
 												<div className="font-medium">{day.label}</div>
@@ -254,7 +247,7 @@ const SettingsForm = () => {
 												<>
 													<div className="col-span-5 md:col-span-4">
 														<div className="flex items-center">
-															<Clock className="h-4 w-4 text-gray-400 mr-2" />
+															<Clock className="h-4 w-4 text-muted-foreground mr-2" />
 															<Input
 																type="time"
 																value={workingHours[index]?.open_time}
@@ -288,7 +281,7 @@ const SettingsForm = () => {
 											)}
 
 											{!workingHours[index]?.is_open && (
-												<div className="col-span-11 md:col-span-8 text-gray-500 italic text-sm">
+												<div className="col-span-11 md:col-span-8 text-muted-foreground italic text-sm">
 													Closed all day
 												</div>
 											)}
@@ -324,18 +317,18 @@ const SettingsForm = () => {
 						</CardHeader>
 						<CardContent>
 							<div className="mb-6 relative">
-								<Search className="absolute left-2.5 top-2.5 h-4 w-4 text-gray-500" />
 								<Input
 									type="search"
 									placeholder="Search users..."
-									className="pl-9 w-full"
+									start={<Search className="h-4 w-4" />}
+									className="w-full"
 									value={userSearch}
 									onChange={(e) => setUserSearch(e.target.value)}
 								/>
 							</div>
 							{fetchingUsers ? (
 								<div className="py-12 flex justify-center">
-									<Loader2 className="h-8 w-8 animate-spin text-gray-400" />
+									<Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
 								</div>
 							) : usersData?.success && filteredUsers.length > 0 ? (
 								<div>
@@ -354,7 +347,7 @@ const SettingsForm = () => {
 													<TableRow key={user.id}>
 														<TableCell className="font-medium">
 															<div className="flex items-center gap-2">
-																<div className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center overflow-hidden relative">
+																<div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center overflow-hidden relative">
 																	{user.profile_picture ? (
 																		<img
 																			src={user.profile_picture}
@@ -362,7 +355,7 @@ const SettingsForm = () => {
 																			className="w-full h-full object-cover"
 																		/>
 																	) : (
-																		<Users className="h-4 w-4 text-gray-500" />
+																		<Users className="h-4 w-4 text-muted-foreground" />
 																	)}
 																</div>
 																<span>{user.name || "Unnamed User"}</span>
@@ -374,7 +367,7 @@ const SettingsForm = () => {
 																className={
 																	user.role === "ADMIN"
 																		? "bg-green-800"
-																		: "bg-gray-800"
+																		: "bg-muted"
 																}
 															>
 																{user.role}
@@ -385,7 +378,7 @@ const SettingsForm = () => {
 																<Button
 																	variant={"outline"}
 																	size={"sm"}
-																	className="text-red-600 hover:text-red-800"
+																	className="text-red-700 hover:text-red-700"
 																	onClick={() => handleRemoveAdmin(user)}
 																	disabled={updatingRole}
 																>
@@ -411,11 +404,11 @@ const SettingsForm = () => {
 								</div>
 							) : (
 								<div className="py-12 text-center">
-									<User className="h-12 w-12 text-gray-300 mx-auto mb-4" />
-									<h3 className="text-lg font-medium text-gray-900 mb-1">
+									<User className="h-12 w-12 text-muted-foreground/60 mx-auto mb-4" />
+									<h3 className="text-lg font-medium text-foreground mb-1">
 										No users found
 									</h3>
-									<p className="text-gray-500">
+									<p className="text-muted-foreground">
 										{userSearch
 											? "No users match your search criteria"
 											: "There are no users registered yet!"}
@@ -426,6 +419,24 @@ const SettingsForm = () => {
 					</Card>
 				</TabsContent>
 			</Tabs>
+			<Dialog open={!!roleChange} onOpenChange={(open) => !open && setRoleChange(null)}>
+				<DialogContent className="sm:max-w-md">
+					<DialogHeader>
+						<DialogTitle>
+							{roleChange?.role === "ADMIN" ? "Give admin access?" : "Remove admin access?"}
+						</DialogTitle>
+						<DialogDescription>
+							{roleChange?.role === "ADMIN"
+								? `${roleChange?.user.name || roleChange?.user.email} will be able to manage the whole dealership.`
+								: `${roleChange?.user.name || roleChange?.user.email} will lose access to the admin dashboard.`}
+						</DialogDescription>
+					</DialogHeader>
+					<DialogFooter>
+						<Button variant="outline" onClick={() => setRoleChange(null)}>Cancel</Button>
+						<Button onClick={confirmRoleChange}>Confirm</Button>
+					</DialogFooter>
+				</DialogContent>
+			</Dialog>
 		</div>
 	);
 };

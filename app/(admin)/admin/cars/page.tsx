@@ -1,4 +1,5 @@
 import React from "react";
+import SectionHead from "@/components/section-head";
 import CarsList from "./_components/car-list";
 
 export const metadata = {
@@ -8,7 +9,9 @@ export const metadata = {
 
 const CarsPage = () => {
 	return <div className="p-6">
-        <h1 className="text-2xl font-bold mb-6">Cars Management</h1>
+        <div className="mb-6 md:mb-9">
+<SectionHead as="h1" eyebrow="Admin" title="Cars" />
+</div>
         <CarsList/>
     </div>;
 };

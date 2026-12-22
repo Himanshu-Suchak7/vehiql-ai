@@ -15,3 +15,19 @@ const aj = arcjet({
 });
 
 export default aj;
+// The advisor has its own allowance, so chatting does not use up photo search.
+export const advisorLimit = arcjet({
+  key: process.env.ARCJET_KEY!,
+  characteristics: ["ip.src"],
+  rules: [
+    tokenBucket({ mode: "LIVE", refillRate: 20, interval: 3600, capacity: 20 }),
+  ],
+});
+
+export const tradeInLimit = arcjet({
+  key: process.env.ARCJET_KEY!,
+  characteristics: ["ip.src"],
+  rules: [
+    tokenBucket({ mode: "LIVE", refillRate: 5, interval: 3600, capacity: 5 }),
+  ],
+});

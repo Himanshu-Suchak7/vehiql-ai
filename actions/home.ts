@@ -4,7 +4,7 @@ import aj from "@/lib/arcjet";
 import { serializeCarData } from "@/lib/helper"
 import {db} from "@/lib/prisma"
 import { request } from "@arcjet/next";
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import { askGemini } from "@/lib/gemini";
 
 export async function getFeaturedCars(limit = 3) {
     try {
@@ -16,7 +16,7 @@ export async function getFeaturedCars(limit = 3) {
             take: limit,
             orderBy: {created_at: "desc"}
         })
-        return cars.map(serializeCarData);
+        return cars.map((car) => serializeCarData(car));
     } catch(error) {
         throw new Error("Error fetching featrued cars: " + error.message);
     }
@@ -58,9 +58,7 @@ export async function processImageSearch(file) {
             throw new Error("Gemini API is not configured properly")
         }
 
-        const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-                const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
-        
+                
                 const base64Image = await fileToBase64(file);
         
                 const imagePart = {
@@ -87,7 +85,7 @@ export async function processImageSearch(file) {
       Only respond with the JSON object, nothing else.
       `;
         
-                const result = await model.generateContent([imagePart, prompt]);
+                const result = await askGemini([imagePart, prompt]);
                 const response = await result.response;
                 const text = response.text();
                 const cleanedText = text.replace(/```(?:json)?\n?/g, "").trim();
@@ -99,7 +97,7 @@ export async function processImageSearch(file) {
                         success: true,
                         data: carDetails
                     }
-                } catch (error) {
+                } catch (parseError) {
                     console.error("Failed to parse AI response:", parseError);
                     return {
                         success: false,
@@ -110,4 +108,14 @@ export async function processImageSearch(file) {
     } catch (error) {
         throw new Error("AI search error:" + error.message);        
     }
+}
+// Brands with at least one car on the floor, so every tile leads to results.
+export async function getStockedBrands() {
+	try {
+		const rows = await db.cars.groupBy({ by: ["make"], where: { status: "AVAILABLE" }, orderBy: { make: "asc" } });
+		return rows.map((row) => row.make);
+	} catch (error) {
+		console.error("Could not load brands:", error);
+		return [];
+	}
 }

@@ -1,7 +1,12 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server"
 import { NextResponse } from "next/server"
 
-const isProtectedRoute = createRouteMatcher(["/admin(.*)", "/saved-cars(.*)", "/reservations(.*)"])
+const isProtectedRoute = createRouteMatcher([
+  "/admin(.*)",
+  "/saved-cars(.*)",
+  "/reservations(.*)",
+  "/test-drive(.*)",
+])
 
 export default clerkMiddleware(async (auth, req) => {
   const { userId } = await auth()

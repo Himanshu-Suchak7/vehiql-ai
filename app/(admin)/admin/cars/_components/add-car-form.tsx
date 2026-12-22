@@ -4,12 +4,14 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { toast } from "sonner";
+import { toast } from "@/components/liquid-glass/glass-toast";
 import { Camera, Loader2, Upload, X } from "lucide-react";
 import { useDropzone } from "react-dropzone";
 import { useRouter } from "next/navigation";
 
 import { Input } from "@/components/ui/input";
+import SpecInputs from "@/components/spec-inputs";
+import { SPEC_FIELDS, type SpecKey } from "@/lib/specs";
 import { Textarea } from "@/components/ui/textarea";
 import {
 	Select,
@@ -32,8 +34,9 @@ import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import useFetch from "@/hooks/use-fetch";
 import { addCar, processCarImageWithAI } from "@/actions/cars";
+import { shrinkImage } from "@/lib/shrink-image";
 
-const fuelTypes = ["Petrol", "Diesel", "Electric", "Hybrid", "Plug-in Hybrid"];
+const fuelTypes = ["Petrol", "Diesel", "Electric", "Hybrid", "Plug-in Hybrid", "CNG"];
 const transmissions = ["Automatic", "Manual", "Semi-Automatic"];
 const bodyTypes = [
 	"SUV",
@@ -49,10 +52,14 @@ const carStatuses = ["AVAILABLE", "UNAVAILABLE", "SOLD"];
 const AddCarForm = () => {
 	const router = useRouter();
 	const [activeTab, setActiveTab] = useState("ai");
-	const [uploadedImages, setUploadedImage] = useState([]);
+	const [uploadedImages, setUploadedImage] = useState<string[]>([]);
 	const [imageError, setImageError] = useState("");
-	const [imagePreview, setImagePreview] = useState(null);
-	const [uploadedAiImages, setUploadedAiImages] = useState(null);
+	const [imagePreview, setImagePreview] = useState<string | null>(null);
+	const [uploadedAiImages, setUploadedAiImages] = useState<File | null>(null);
+	const EMPTY_SPECS = Object.fromEntries(
+		SPEC_FIELDS.map((field) => [field.key, ""])
+	) as Record<SpecKey, string>;
+
 
 	const carFormSchema = z.object({
 		make: z.string().min(1, "Make is required"),
@@ -70,6 +77,9 @@ const AddCarForm = () => {
 		transmission: z.string().min(1, "Transmission is required"),
 		bodyType: z.string().min(1, "Body Type is required"),
 		seats: z.string().optional(),
+		...(Object.fromEntries(
+			SPEC_FIELDS.map((field) => [field.key, z.string().optional()])
+		) as Record<SpecKey, z.ZodOptional<z.ZodString>>),
 		description: z.string().min(10, "Description must be 10 words long"),
 		status: z.enum(["AVAILABLE", "UNAVAILABLE", "SOLD"]),
 		featured: z.boolean().default(false),
@@ -95,6 +105,7 @@ const AddCarForm = () => {
 			transmission: "",
 			bodyType: "",
 			seats: "",
+			...EMPTY_SPECS,
 			description: "",
 			status: "AVAILABLE",
 			featured: false,
@@ -105,15 +116,15 @@ const AddCarForm = () => {
 		const file = acceptedFiles[0];
 
 		if (file) {
-			if (file.size > 5 * 1024 * 1024) {
-				toast.error("Image size must be less than 5MB.");
+			if (file.size > 4 * 1024 * 1024) {
+				toast.error("Image size must be less than 4MB.");
 				return;
 			}
 			setUploadedAiImages(file);
 
 			const reader = new FileReader();
 			reader.onload = (e) => {
-				setImagePreview(e.target.result);
+				setImagePreview((e.target?.result as string) || null);
 				toast.success("Image Uploaded Successfully.");
 			};
 			reader.readAsDataURL(file);
@@ -165,13 +176,21 @@ const AddCarForm = () => {
 			setValue("mileage", carDetails.mileage);
 			setValue("transmission", carDetails.transmission);
 			setValue("description", carDetails.description);
+			SPEC_FIELDS.forEach((field) =>
+				setValue(field.key, String(carDetails[field.key] ?? ""))
+			);
 
 			// Add the image to the uploaded images
-			const reader = new FileReader();
-			reader.onload = (e) => {
-				setUploadedImage((prev) => [...prev, e.target.result]);
-			};
-			reader.readAsDataURL(uploadedAiImages);
+			if (uploadedAiImages) {
+				const reader = new FileReader();
+				reader.onload = (e) => {
+					const result = e.target?.result;
+					if (typeof result === "string") {
+						setUploadedImage((prev) => [...prev, result]);
+					}
+				};
+				reader.readAsDataURL(uploadedAiImages);
+			}
 
 			toast.success("Successfully extracted car details", {
 				description: `Detected ${carDetails.year} ${carDetails.make} ${
@@ -230,21 +249,13 @@ const AddCarForm = () => {
 		});
 
 		if (validFiles.length === 0) return;
-
-		const newImages = [];
-		validFiles.forEach((file) => {
-			const reader = new FileReader();
-			reader.onload = (e) => {
-				newImages.push(e.target.result);
-
-				if (newImages.length === validFiles.length) {
-					setUploadedImage((prev) => [...prev, ...newImages]);
-					setImageError("");
-					toast.success(`Successfully Uploaded ${validFiles.length} images`);
-				}
-			};
-			reader.readAsDataURL(file);
-		});
+		Promise.all(validFiles.map((file) => shrinkImage(file)))
+			.then((images) => {
+				setUploadedImage((prev) => [...prev, ...images]);
+				setImageError("");
+				toast.success(`Successfully Uploaded ${images.length} images`);
+			})
+			.catch(() => toast.error("Could not read one of those photos"));
 	};
 
 	const {
@@ -330,7 +341,7 @@ const AddCarForm = () => {
 									</div>
 
 									<div className="space-y-2">
-										<Label htmlFor="price">Price ($)</Label>
+										<Label htmlFor="price">Price (₹)</Label>
 										<Input
 											id="price"
 											{...register("price")}
@@ -345,7 +356,7 @@ const AddCarForm = () => {
 									</div>
 
 									<div className="space-y-2">
-										<Label htmlFor="mileage">Mileage</Label>
+										<Label htmlFor="mileage">KM driven</Label>
 										<Input
 											id="mileage"
 											{...register("mileage")}
@@ -461,13 +472,31 @@ const AddCarForm = () => {
 									<div className="space-y-2">
 										<Label htmlFor="seats">
 											Number of Seats{" "}
-											<span className="text-sm text-gray-500">(Optional)</span>
+											<span className="text-sm text-muted-foreground">(Optional)</span>
 										</Label>
 										<Input
 											id="seats"
 											{...register("seats")}
 											placeholder="e.g. 5"
 										/>
+									</div>
+
+									<div className="space-y-3 md:col-span-full">
+
+										<p className="eyebrow">Performance (optional)</p>
+
+										<SpecInputs
+
+											values={Object.fromEntries(
+
+												SPEC_FIELDS.map((field) => [field.key, watch(field.key) as string])
+
+											)}
+
+											onChange={(key, value) => setValue(key, value)}
+
+										/>
+
 									</div>
 
 									<div className="space-y-2">
@@ -522,7 +551,7 @@ const AddCarForm = () => {
 									/>
 									<div className="space-y-1 leading-none">
 										<Label htmlFor="featured">Feature this Car</Label>
-										<p className="text-sm text-gray-500">
+										<p className="text-sm text-muted-foreground">
 											Featured cars appear on homepage
 										</p>
 									</div>
@@ -538,17 +567,17 @@ const AddCarForm = () => {
 									</Label>
 									<div
 										{...getMultiImageRootProps()}
-										className={`border-2 border-dashed rounded-lg p-6 text-center cursor-pointer hover:bg-gray-50 transition mt-2 ${
-											imageError ? "border-red-500" : "border-gray-300"
+										className={`border-2 border-dashed rounded-lg p-6 text-center cursor-pointer hover:bg-foreground/5 transition mt-2 ${
+											imageError ? "border-red-500" : "border-foreground/10"
 										}`}
 									>
 										<input {...getMultiImageInputProps()} />
 										<div className="flex flex-col items-center justify-center">
-											<Upload className="h-12 w-12 text-gray-400 mb-3" />
-											<p className="text-sm text-gray-600 mb-2">
+											<Upload className="h-12 w-12 text-muted-foreground mb-3" />
+											<p className="text-sm text-muted-foreground mb-2">
 												Drag & drop or click to upload multiple images
 											</p>
-											<p className="text-gray-500 text-xs mt-1">
+											<p className="text-muted-foreground text-xs mt-1">
 												Supports: JPG, JPEG, PNG, WEBP (max 5MB)
 											</p>
 										</div>
@@ -660,15 +689,15 @@ const AddCarForm = () => {
 										<div className="border-2 border-dashed rounded-lg p-6 text-center">
 											<div
 												{...getAiRootProps()}
-												className="cursor-pointer p-2 hover:bg-gray-50 rounded-md transition"
+												className="cursor-pointer p-2 hover:bg-foreground/5 rounded-md transition"
 											>
 												<input {...getAiInputProps()} />
 												<div className="flex flex-col items-center justify-center">
-													<Camera className="h-12 w-12 text-gray-400 mb-2" />
-													<p className="text-gray-600 text-sm">
+													<Camera className="h-12 w-12 text-muted-foreground mb-2" />
+													<p className="text-muted-foreground text-sm">
 														Drag & drop a car image or click to select
 													</p>
-													<p className="text-gray-500 text-xs mt-1">
+													<p className="text-muted-foreground text-xs mt-1">
 														Supports: JPG, JPEG, PNG, WebP (max 5MB)
 													</p>
 												</div>
@@ -676,9 +705,9 @@ const AddCarForm = () => {
 										</div>
 									)}
 								</div>
-								<div className="bg-gray-50 p-4 rounded-md">
+								<div className="bg-muted p-4 rounded-md">
 									<h3 className="font-medium mb-2">How it works</h3>
-									<ol className="space-y-2 text-sm text-gray-600 list-decimal pl-4">
+									<ol className="space-y-2 text-sm text-muted-foreground list-decimal pl-4">
 										<li>Upload a clear image of the car</li>
 										<li>Click "Extract Details" to analyze with Gemini AI</li>
 										<li>Review the extracted information</li>
@@ -687,8 +716,8 @@ const AddCarForm = () => {
 									</ol>
 								</div>
 
-								<div className="bg-amber-50 p-4 rounded-md">
-									<h3 className="font-medium text-amber-800 mb-1">
+								<div className="bg-amber-500/15 p-4 rounded-md">
+									<h3 className="font-medium text-amber-700 mb-1">
 										Tips for best results
 									</h3>
 									<ul className="space-y-1 text-sm text-amber-700">

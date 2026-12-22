@@ -29,15 +29,15 @@ import Image from "next/image";
 import { ca } from "zod/v4/locales";
 import { formatCurrency } from "@/lib/helper";
 import { Badge } from "@/components/ui/badge";
-import { toast } from "sonner";
+import { toast } from "@/components/liquid-glass/glass-toast";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuItem,
-	DropdownMenuLabel,
 	DropdownMenuSeparator,
+	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { DropdownMenuTrigger } from "@radix-ui/react-dropdown-menu";
+import EditSpecsDialog from "./edit-specs-dialog";
 import {
 	Dialog,
 	DialogContent,
@@ -49,8 +49,9 @@ import {
 
 const CarsList = () => {
 	const [search, setSearch] = useState("");
-	const [carToDelete, setCarToDelete] = useState(null);
+	const [carToDelete, setCarToDelete] = useState<any>(null);
 	const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+	const [specsCar, setSpecsCar] = useState<any>(null);
 	const router = useRouter();
 
 	const {
@@ -127,19 +128,19 @@ const CarsList = () => {
 		switch (status) {
 			case "AVAILABLE":
 				return (
-					<Badge className="bg-green-100 text-green-800 hover:bg-green-200">
+					<Badge className="bg-green-500/15 text-emerald-700 hover:bg-green-200">
 						Available
 					</Badge>
 				);
 			case "UNAVAILABLE":
 				return (
-					<Badge className="bg-amber-100 text-amber-800 hover:bg-amber-200">
+					<Badge className="bg-amber-500/15 text-amber-700 hover:bg-amber-200">
 						Unavailable
 					</Badge>
 				);
 			case "SOLD":
 				return (
-					<Badge className="bg-blue-100 text-blue-800 hover:bg-blue-200">
+					<Badge className="bg-ice/10 text-ice hover:bg-blue-200">
 						Sold
 					</Badge>
 				);
@@ -159,9 +160,9 @@ const CarsList = () => {
 				</Button>
 				<form onSubmit={handleSearchSubmit} className="flex w-full sm:w-auto">
 					<div className="relative flex-1">
-						<Search className="absolute left-2.5 top-2.5 h-4 w-4 text-gray-500" />
 						<Input
-							className="pl-9 w-full sm:w-60"
+							start={<Search className="h-4 w-4" />}
+							className="w-full sm:w-60"
 							value={search}
 							onChange={(e) => setSearch(e.target.value)}
 							type="search"
@@ -175,7 +176,7 @@ const CarsList = () => {
 				<CardContent className="p-0">
 					{loadingCars && !carsData ? (
 						<div className="flex justify-center items-center py-12">
-							<Loader2 className="h-8 w-8 animate-spin text-gray-400" />
+							<Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
 						</div>
 					) : carsData?.success && carsData.data.length > 0 ? (
 						<div className="overflow-x-auto">
@@ -206,8 +207,8 @@ const CarsList = () => {
 															priority
 														/>
 													) : (
-														<div className="w-full h-full bg-gray-200 flex items-center justify-center">
-															<CarIcon className="h-6 w-6 text-gray-400" />
+														<div className="w-full h-full bg-muted flex items-center justify-center">
+															<CarIcon className="h-6 w-6 text-muted-foreground" />
 														</div>
 													)}
 												</TableCell>
@@ -228,7 +229,7 @@ const CarsList = () => {
 														{car.featured ? (
 															<Star className="h-5 w-5 text-amber-500 fill-amber-500" />
 														) : (
-															<StarOff className="h-5 w-5 text-gray-400" />
+															<StarOff className="h-5 w-5 text-muted-foreground" />
 														)}
 													</Button>
 												</TableCell>
@@ -244,15 +245,16 @@ const CarsList = () => {
 															</Button>
 														</DropdownMenuTrigger>
 														<DropdownMenuContent align="end">
-															<DropdownMenuLabel>Actions</DropdownMenuLabel>
 															<DropdownMenuItem
 																onClick={() => router.push(`/cars/${car.id}`)}
 															>
 																<Eye className="mr-2 h-4 w-4" />
 																View
 															</DropdownMenuItem>
+															<DropdownMenuItem onClick={() => setSpecsCar(car)}>
+																Edit specs
+															</DropdownMenuItem>
 															<DropdownMenuSeparator />
-															<DropdownMenuLabel>Status</DropdownMenuLabel>
 															<DropdownMenuItem
 																onClick={() => {
 																	handleStatusUpdate(car, "AVAILABLE");
@@ -283,13 +285,13 @@ const CarsList = () => {
 															</DropdownMenuItem>
 															<DropdownMenuSeparator />
 															<DropdownMenuItem
-																className="text-red-600 hover:text-red-800"
+																className="text-red-700 hover:text-red-700"
 																onClick={() => {
 																	setCarToDelete(car);
 																	setDeleteDialogOpen(true);
 																}}
 															>
-																<Trash2 className="text-red-600 mr-2 h-4 w-4 hover:text-red-800" />{" "}
+																<Trash2 className="text-red-700 mr-2 h-4 w-4 hover:text-red-700" />{" "}
 																Delete
 															</DropdownMenuItem>
 														</DropdownMenuContent>
@@ -303,11 +305,11 @@ const CarsList = () => {
 						</div>
 					) : (
 						<div className="flex flex-col items-center justify-center py-12 px-4 text-center">
-							<CarIcon className="h-12 w-12 text-gray-300 mb-4" />
-							<h3 className="text-lg font-medium text-gray-900 mb-1">
+							<CarIcon className="h-12 w-12 text-muted-foreground/60 mb-4" />
+							<h3 className="text-lg font-medium text-foreground mb-1">
 								No cars found
 							</h3>
-							<p className="text-gray-500 mb-4">
+							<p className="text-muted-foreground mb-4">
 								{search
 									? "No cars match your search criteria"
 									: "Your inventory is empty. Add cars to get started."}
@@ -354,6 +356,14 @@ const CarsList = () => {
 					</DialogFooter>
 				</DialogContent>
 			</Dialog>
+			{specsCar && (
+				<EditSpecsDialog
+					key={specsCar.id}
+					car={specsCar}
+					onClose={() => setSpecsCar(null)}
+					onSaved={() => fetchCars(search)}
+				/>
+			)}
 		</div>
 	);
 };

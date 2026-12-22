@@ -34,8 +34,9 @@ export function iconTone(
 		for (let i = 0; i < data.length; i += 4) {
 			sum += 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
 		}
-		// Over a bright spot the icon is dark, over a dim one it is light.
-		return sum / (data.length / 4) > 140 ? "dark" : "light";
+		// Over a bright spot the icon is dark, over a dim one it is light. The
+		// glass brightens what is behind it, so the cut sits below mid grey.
+		return sum / (data.length / 4) > 115 ? "dark" : "light";
 	} catch {
 		// A photo from another site that did not allow reading.
 		return "dark";

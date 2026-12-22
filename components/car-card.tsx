@@ -18,10 +18,11 @@ import { pickSpecs } from "@/lib/specs";
 import { cn } from "@/lib/utils";
 
 // Liquid glass on the photo. Only the icon changes tone with what is behind it.
-// The `!` outranks the text colour the glass picks for itself.
+// The `!` outranks the text colour the glass picks for itself. White icons
+// also get a smoked layer over the glass, which otherwise draws too pale.
 const PHOTO_BUTTON = "size-10 p-0 [&_svg]:stroke-[2.25]";
 const TONE: Record<Tone, string> = {
-	light: "text-white! [&_svg]:drop-shadow-[0_1px_2px_rgb(0_0_0/0.7)]",
+	light: "text-white! after:pointer-events-none after:absolute after:inset-0 after:-z-[1] after:rounded-full after:bg-black/35 [&_svg]:drop-shadow-[0_1px_2px_rgb(0_0_0/0.7)]",
 	dark: "text-neutral-900! [&_svg]:drop-shadow-[0_1px_1px_rgb(255_255_255/0.7)]",
 };
 

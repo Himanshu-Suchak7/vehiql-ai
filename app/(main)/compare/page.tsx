@@ -1,5 +1,6 @@
 "use client";
 
+import { carPath, testDrivePath } from "@/lib/car-path";
 import SectionHead from "@/components/section-head";
 import React from "react";
 import Image from "next/image";
@@ -141,13 +142,13 @@ const ComparePage = () => {
 								</h2>
 								<div className="mt-2 flex gap-2">
 									<Link
-										href={`/cars/${car.id}`}
+										href={carPath(car)}
 										className="text-xs font-medium text-foreground underline underline-offset-4"
 									>
 										Details
 									</Link>
 									<Link
-										href={`/test-drive/${car.id}`}
+										href={testDrivePath(car)}
 										className="text-xs font-medium text-muted-foreground hover:text-foreground"
 									>
 										Book Drive

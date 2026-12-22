@@ -14,6 +14,7 @@ import { pickSpecs } from "@/lib/specs";
 export type AdvisorMessage = { role: "user" | "model"; text: string };
 
 export type AdvisorCar = {
+	slug: string | null;
 	id: string;
 	name: string;
 	price: number;
@@ -113,6 +114,7 @@ export async function askAdvisor(messages: AdvisorMessage[]): Promise<AdvisorAns
 			return [
 				{
 					id: car.id,
+					slug: car.slug,
 					name: `${car.year} ${car.make} ${car.model}`,
 					price,
 					image: images?.[0] ?? null,

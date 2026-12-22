@@ -1,5 +1,6 @@
 "use client";
 
+import { carPath } from "@/lib/car-path";
 import { iconTone, type Tone } from "@/lib/photo-tone";
 import React, { useEffect, useState } from "react";
 import Image from "next/image";
@@ -107,7 +108,7 @@ const CarCard = ({ car }: { car: any }) => {
 	];
 
 	return (
-		<Link href={`/cars/${car.id}`} className="group pressable block h-full">
+		<Link href={carPath(car)} className="group pressable block h-full">
 			<GlassCard className="h-full overflow-hidden rounded-[28px] p-0">
 				<div className="relative m-2 aspect-[4/3] overflow-hidden rounded-[22px] bg-[radial-gradient(ellipse_at_50%_80%,#ffffff,#e4e7ee_75%)]">
 					{car.images?.length > 0 ? (

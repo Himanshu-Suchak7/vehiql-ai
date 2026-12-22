@@ -19,7 +19,6 @@ const HOURS = DAYS.map((day_of_week) => ({
 
 const CARS = [
 	{
-		"id": "00000000-0000-4000-8000-000000000101",
 		"make": "Maruti Suzuki",
 		"model": "Swift",
 		"year": 2024,
@@ -44,7 +43,6 @@ const CARS = [
 		]
 	},
 	{
-		"id": "00000000-0000-4000-8000-000000000102",
 		"make": "Maruti Suzuki",
 		"model": "Baleno CNG",
 		"year": 2023,
@@ -68,7 +66,6 @@ const CARS = [
 		]
 	},
 	{
-		"id": "00000000-0000-4000-8000-000000000103",
 		"make": "Tata",
 		"model": "Punch",
 		"year": 2022,
@@ -92,7 +89,6 @@ const CARS = [
 		]
 	},
 	{
-		"id": "00000000-0000-4000-8000-000000000104",
 		"make": "Tata",
 		"model": "Nexon",
 		"year": 2019,
@@ -116,7 +112,6 @@ const CARS = [
 		]
 	},
 	{
-		"id": "00000000-0000-4000-8000-000000000105",
 		"make": "Maruti Suzuki",
 		"model": "Vitara Brezza",
 		"year": 2018,
@@ -141,7 +136,6 @@ const CARS = [
 		]
 	},
 	{
-		"id": "00000000-0000-4000-8000-000000000106",
 		"make": "Hyundai",
 		"model": "i20",
 		"year": 2023,
@@ -165,7 +159,6 @@ const CARS = [
 		]
 	},
 	{
-		"id": "00000000-0000-4000-8000-000000000107",
 		"make": "Honda",
 		"model": "City",
 		"year": 2022,
@@ -189,7 +182,6 @@ const CARS = [
 		]
 	},
 	{
-		"id": "00000000-0000-4000-8000-000000000108",
 		"make": "Volkswagen",
 		"model": "Virtus",
 		"year": 2023,
@@ -213,7 +205,6 @@ const CARS = [
 		]
 	},
 	{
-		"id": "00000000-0000-4000-8000-000000000109",
 		"make": "Hyundai",
 		"model": "Creta",
 		"year": 2024,
@@ -237,7 +228,6 @@ const CARS = [
 		]
 	},
 	{
-		"id": "00000000-0000-4000-8000-000000000110",
 		"make": "Kia",
 		"model": "Seltos",
 		"year": 2021,
@@ -261,7 +251,6 @@ const CARS = [
 		]
 	},
 	{
-		"id": "00000000-0000-4000-8000-000000000111",
 		"make": "Mahindra",
 		"model": "Thar",
 		"year": 2022,
@@ -285,7 +274,6 @@ const CARS = [
 		]
 	},
 	{
-		"id": "00000000-0000-4000-8000-000000000112",
 		"make": "Mahindra",
 		"model": "XUV700",
 		"year": 2022,
@@ -309,7 +297,6 @@ const CARS = [
 		]
 	},
 	{
-		"id": "00000000-0000-4000-8000-000000000113",
 		"make": "Toyota",
 		"model": "Innova Hycross",
 		"year": 2023,
@@ -333,7 +320,6 @@ const CARS = [
 		]
 	},
 	{
-		"id": "00000000-0000-4000-8000-000000000114",
 		"make": "Toyota",
 		"model": "Fortuner",
 		"year": 2021,
@@ -357,7 +343,6 @@ const CARS = [
 		]
 	},
 	{
-		"id": "00000000-0000-4000-8000-000000000115",
 		"make": "BMW",
 		"model": "3 Series",
 		"year": 2022,
@@ -381,7 +366,6 @@ const CARS = [
 		]
 	},
 	{
-		"id": "00000000-0000-4000-8000-000000000116",
 		"make": "Mercedes-Benz",
 		"model": "AMG C 43",
 		"year": 2023,
@@ -405,7 +389,6 @@ const CARS = [
 		]
 	},
 	{
-		"id": "00000000-0000-4000-8000-000000000117",
 		"make": "Land Rover",
 		"model": "Range Rover Autobiography",
 		"year": 2023,
@@ -446,8 +429,9 @@ async function main() {
 
 	let added = 0;
 	for (const car of CARS) {
-		if (await prisma.cars.findUnique({ where: { id: car.id } })) continue;
-		await prisma.cars.create({ data: car });
+		const slug = `${car.year}-${car.make}-${car.model}`.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+		if (await prisma.cars.findUnique({ where: { slug } })) continue;
+		await prisma.cars.create({ data: { ...car, slug } });
 		added++;
 	}
 	console.log(`Added ${added} cars, ${CARS.length - added} were already there.`);

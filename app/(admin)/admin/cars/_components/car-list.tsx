@@ -1,4 +1,5 @@
 "use client";
+import { carPath } from "@/lib/car-path";
 import { deleteCar, getCars, updateCarStatus } from "@/actions/cars";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -246,7 +247,7 @@ const CarsList = () => {
 														</DropdownMenuTrigger>
 														<DropdownMenuContent align="end">
 															<DropdownMenuItem
-																onClick={() => router.push(`/cars/${car.id}`)}
+																onClick={() => router.push(carPath(car))}
 															>
 																<Eye className="mr-2 h-4 w-4" />
 																View

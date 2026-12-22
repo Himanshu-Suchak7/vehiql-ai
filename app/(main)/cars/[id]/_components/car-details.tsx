@@ -1,5 +1,6 @@
 "use client";
 
+import { testDrivePath } from "@/lib/car-path";
 import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -13,6 +14,7 @@ import {
 	Expand,
 	Heart,
 	Share2,
+	X,
 } from "lucide-react";
 
 import {
@@ -22,6 +24,12 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+	GlassDialog,
+	GlassDialogContent,
+	GlassDialogTitle,
+	GlassDialogTrigger,
+} from "@/components/liquid-glass/glass-dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -71,6 +79,7 @@ const CarDetails = ({ car, testDriveInfo }: CarDetailsProps) => {
 	const { isSignedIn } = useAuth();
 	const [currentImageIndex, setCurrentImageIndex] = useState(0);
 	const [galleryOpen, setGalleryOpen] = useState(false);
+	const [emiOpen, setEmiOpen] = useState(false);
 	const [isWishlisted, setIsWishlisted] = useState(
 		Boolean(car.wishlisted ?? car.whislisted)
 	);
@@ -141,7 +150,7 @@ const CarDetails = ({ car, testDriveInfo }: CarDetailsProps) => {
 			router.push("/sign-in");
 			return;
 		}
-		router.push(`/test-drive/${car.id}`);
+		router.push(testDrivePath(car));
 	};
 
 	const handleSubmitInquiry = async (e: React.FormEvent) => {
@@ -248,19 +257,33 @@ const CarDetails = ({ car, testDriveInfo }: CarDetailsProps) => {
 					</h1>
 					<div className="flex flex-wrap items-baseline gap-x-3 border-b border-foreground/10 pb-3">
 						<p className="display text-3xl tabular-nums xl:text-[38px]">{formatCurrency(car.price)}</p>
-						<Dialog>
-							<DialogTrigger asChild>
-								<GlassButton size="sm" className="text-redline">
-									Work out EMI
-								</GlassButton>
-							</DialogTrigger>
-						<DialogContent className="sm:max-w-lg">
-							<DialogHeader>
-								<DialogTitle>Vehiql Car Loan Calculator</DialogTitle>
-							</DialogHeader>
-							<EmiCalculator price={car.price} />
-						</DialogContent>
-					</Dialog>
+						{/* The library's glass pop-up as it ships, not the app's veiled adapter. */}
+						<GlassDialog
+							open={emiOpen}
+							onOpenChange={(open) => setEmiOpen(open)}
+							closeOnOutsidePress={false}
+						>
+							<GlassDialogTrigger size="sm" className="text-redline">
+								Work out EMI
+							</GlassDialogTrigger>
+							<GlassDialogContent
+								tint={0.78}
+								blur={22}
+								className="max-h-[92dvh] w-[min(46rem,calc(100%-1.5rem))]! max-w-none!"
+							>
+								<div className="flex items-center justify-between gap-3">
+									<GlassDialogTitle className="display text-xl">EMI calculator</GlassDialogTitle>
+									<GlassButton
+										aria-label="Close"
+										onClick={() => setEmiOpen(false)}
+										className="size-10 shrink-0 p-0"
+									>
+										<X className="size-4" />
+									</GlassButton>
+								</div>
+								<EmiCalculator price={car.price} />
+							</GlassDialogContent>
+						</GlassDialog>
 					</div>
 					<p className="whitespace-pre-line leading-relaxed text-muted-foreground">{car.description}</p>
 

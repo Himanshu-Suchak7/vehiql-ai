@@ -1,3 +1,4 @@
+import { carPath } from "@/lib/car-path";
 import React from "react";
 import { GlassCard } from "@/components/liquid-glass";
 import Link from "next/link";
@@ -117,7 +118,7 @@ export default async function Home() {
 											scope="col"
 											className={`break-words p-2.5 md:p-6 md:text-xl ${i === 2 ? "hidden md:table-cell" : ""}`}
 										>
-											<Link href={`/cars/${car.id}`} className="hover:text-redline">
+											<Link href={carPath(car)} className="hover:text-redline">
 												{car.make} {car.model}
 											</Link>
 										</th>

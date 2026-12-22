@@ -3,47 +3,56 @@
 import { GlassCard } from "@/components/liquid-glass";
 import React, { useState } from "react";
 
-import { Slider } from "@/components/ui/slider";
+import { EmiField } from "@/components/emi-field";
 import { useSiteContent } from "@/components/site-content-provider";
-import { monthlyPayment } from "@/lib/finance";
+import { downLimit, downStart, monthlyPayment } from "@/lib/finance";
 import { formatCurrency } from "@/lib/helper";
 
 export default function EmiTeaser({ initialPrice }: { initialPrice: number }) {
 	const { loanRate } = useSiteContent();
 	const [price, setPrice] = useState(initialPrice);
-	const [down, setDown] = useState(20);
+	const [paid, setPaid] = useState(() => downStart(initialPrice));
 	const [years, setYears] = useState(5);
-
-	const rows = [
-		{ label: "Car price", text: formatCurrency(price), value: price, set: setPrice, min: 200000, max: 20000000, step: 50000 },
-		{ label: "Down payment", text: `${down}%`, value: down, set: setDown, min: 0, max: 50, step: 5 },
-		{ label: "Loan length", text: `${years} ${years === 1 ? "year" : "years"}`, value: years, set: setYears, min: 1, max: 7, step: 1 },
-	];
+	const down = Math.min(paid, downLimit(price));
 
 	return (
 		<div className="grid gap-4 lg:grid-cols-[7fr_5fr]">
 			<GlassCard tint={0.8} className="min-w-0 space-y-7 rounded-[32px] p-5 md:p-10">
-				{rows.map((row) => (
-					<div key={row.label} className="space-y-3">
-						<p className="flex justify-between gap-3 font-bold">
-							<span>{row.label}</span>
-							<span className="tabular-nums">{row.text}</span>
-						</p>
-						<Slider
-							aria-label={row.label}
-							value={[row.value]}
-							min={row.min}
-							max={row.max}
-							step={row.step}
-							onValueChange={([v]) => row.set(v)}
-						/>
-					</div>
-				))}
+				<EmiField
+					label="Car price"
+					hint="On road, before any loan"
+					prefix="₹"
+					value={price}
+					min={200_000}
+					max={Math.max(20_000_000, Math.ceil(initialPrice / 100_000) * 100_000)}
+					step={50_000}
+					onChange={setPrice}
+				/>
+				<EmiField
+					label="Down payment"
+					hint={`${Math.round((down / price) * 100)}% of the price`}
+					prefix="₹"
+					value={down}
+					min={0}
+					max={downLimit(price)}
+					step={5000}
+					onChange={setPaid}
+				/>
+				<EmiField
+					label="Loan length"
+					hint={`${years * 12} months`}
+					suffix={years === 1 ? " year" : " years"}
+					value={years}
+					min={1}
+					max={7}
+					step={1}
+					onChange={(next) => setYears(Math.round(next))}
+				/>
 			</GlassCard>
 			<GlassCard material="tinted" className="flex min-w-0 flex-col justify-center gap-3 rounded-[32px] bg-foreground p-6 text-background md:p-11">
 				<p className="font-bold opacity-75">Estimated monthly payment</p>
-				<p aria-live="polite" className="display break-words text-[clamp(2rem,10vw,4.5rem)]">
-					{formatCurrency(monthlyPayment(price * (1 - down / 100), years, loanRate))}
+				<p aria-live="polite" className="display break-words text-[clamp(2rem,9vw,3.25rem)]">
+					{formatCurrency(monthlyPayment(price - down, years, loanRate))}
 				</p>
 				<p className="text-[13px] leading-relaxed opacity-75">
 					Example at {loanRate}% a year. Your bank sets the real rate.

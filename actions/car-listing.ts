@@ -289,8 +289,9 @@ export async function getCarById(carId: string) {
 			});
 		}
 
-		const car = await db.cars.findUnique({
-			where: { id: carId },
+		// The URL carries the slug; older links and bookings still carry the id.
+		const car = await db.cars.findFirst({
+			where: { OR: [{ slug: carId }, { id: carId }] },
 		});
 
 		if (!car) {
@@ -308,7 +309,7 @@ export async function getCarById(carId: string) {
 				where: {
 					user_id_car_id: {
 						user_id: dbUser.id,
-						car_id: carId,
+						car_id: car.id,
 					},
 				},
 			});
@@ -316,7 +317,7 @@ export async function getCarById(carId: string) {
 
 			const existingTestDrive = await db.test_Drive_Booking.findFirst({
 				where: {
-					car_id: carId,
+					car_id: car.id,
 					user_id: dbUser.id,
 					status: { in: ["PENDING", "CONFIRMED"] },
 				},

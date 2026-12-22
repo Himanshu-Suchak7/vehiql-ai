@@ -1,6 +1,7 @@
 import React from "react";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { getCarById } from "@/actions/car-listing";
+import { carPath } from "@/lib/car-path";
 import CarDetails from "./_components/car-details";
 
 export async function generateMetadata({
@@ -38,6 +39,11 @@ const CarPage = async ({
 
 	if (!result.success || !result.data) {
 		notFound();
+	}
+
+	// One address per car: an old id link moves to the slug.
+	if (result.data.slug && id !== result.data.slug) {
+		permanentRedirect(carPath(result.data));
 	}
 
 	return (

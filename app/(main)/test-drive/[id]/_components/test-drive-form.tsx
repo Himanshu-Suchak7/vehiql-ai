@@ -1,5 +1,6 @@
 "use client";
 
+import { carPath } from "@/lib/car-path";
 import { formatKm } from "@/lib/india";
 import { GlassButton } from "@/components/liquid-glass";
 import React, { useEffect, useState } from "react";
@@ -212,7 +213,7 @@ const TestDriveForm = ({ car, testDriveInfo }: TestDriveFormProps) => {
 
 	const handleCloseConfirmation = () => {
 		setShowConfirmation(false);
-		router.push(`/cars/${car.id}`);
+		router.push(carPath(car));
 	};
 
 	const openDays = Array.from({ length: 31 }, (_, i) => {

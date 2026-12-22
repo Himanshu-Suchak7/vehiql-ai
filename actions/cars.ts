@@ -1,5 +1,6 @@
 "use server";
 import { withoutDashes } from "@/lib/plain-text";
+import { slugify } from "@/lib/car-path";
 import { askGemini } from "@/lib/gemini";
 import { requireAdmin } from "@/lib/require-admin";
 import { auth } from '@clerk/nextjs/server';
@@ -133,9 +134,15 @@ export async function addCar({ carData, images }) {
         }
 
         // Add the car to the database
+        // A second car of the same year, make and model gets a number after it.
+        const base = slugify(carData.year, carData.make, carData.model);
+        let slug = base;
+        for (let n = 2; await db.cars.findUnique({ where: { slug } }); n++) slug = `${base}-${n}`;
+
         const car = await db.cars.create({
             data: {
                 id: carId, // Use the same ID we used for the folder
+                slug,
                 make: carData.make,
                 model: carData.model,
                 year: carData.year,
@@ -270,7 +277,7 @@ export async function updateCarSpecs(id: string, specs: SpecValues) {
     await db.cars.update({ where: { id }, data: parseSpecs(specs) });
 
     revalidatePath("/admin/cars");
-    revalidatePath(`/cars/${id}`);
+    revalidatePath("/cars/[id]", "page");
 
     return { success: true };
 }

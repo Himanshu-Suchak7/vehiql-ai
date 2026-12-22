@@ -37,6 +37,7 @@ enum User_Role {
 }
 model Cars{
   id String @id @default(uuid())
+  slug String? @unique // readable URL, such as 2024-hyundai-creta
   make String
   model String
   year Int

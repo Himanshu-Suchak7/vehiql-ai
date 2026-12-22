@@ -1,5 +1,6 @@
 "use client";
 
+import { carPath } from "@/lib/car-path";
 import { useSiteContent } from "@/components/site-content-provider";
 import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
@@ -150,7 +151,7 @@ export default function Advisor() {
 								{turn.cars?.map((car) => (
 									<Link
 										key={car.id}
-										href={`/cars/${car.id}`}
+										href={carPath(car)}
 										onClick={() => setOpen(false)}
 										className="group block"
 									>

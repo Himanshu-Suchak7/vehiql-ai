@@ -27,7 +27,8 @@ const TONE: Record<Tone, string> = {
 	dark: "text-neutral-900! [&_svg]:drop-shadow-[0_1px_1px_rgb(255_255_255/0.7)]",
 };
 
-const CarCard = ({ car }: { car: any }) => {
+// `eager` is for cards on screen at first paint, so their photo is not held back.
+const CarCard = ({ car, eager = false }: { car: any; eager?: boolean }) => {
 	const [tones, setTones] = useState<{ compare: Tone; save: Tone }>({ compare: "dark", save: "dark" });
 	const { isSignedIn } = useAuth();
 	const [isSaved, setIsSaved] = useState(
@@ -117,6 +118,8 @@ const CarCard = ({ car }: { car: any }) => {
 							alt={`${car.year} ${car.make} ${car.model}`}
 							fill
 							sizes="(max-width: 768px) 90vw, (max-width: 1200px) 50vw, 33vw"
+							loading={eager ? "eager" : "lazy"}
+							fetchPriority={eager ? "high" : undefined}
 							onLoad={(e) => readTones(e.currentTarget)}
 							className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]"
 						/>

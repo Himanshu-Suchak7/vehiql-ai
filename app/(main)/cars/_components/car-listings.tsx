@@ -144,8 +144,8 @@ const CarListings = () => {
 			</div>
 
 			<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 gap-6">
-				{cars.map((car: any) => (
-					<CarCard key={car.id} car={car} />
+				{cars.map((car: any, i) => (
+					<CarCard key={car.id} car={car} eager={i < 2} />
 				))}
 			</div>
 

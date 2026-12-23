@@ -45,6 +45,7 @@
 import { isValidElement, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 
 import { drawAround, drawDom } from './dom-snapshot'
+import { whenGlassMayStart } from './glass-start'
 import {
   BUD,
   DESIGN_HEIGHT,
@@ -525,6 +526,12 @@ export function GlassLayer({
   optics,
 }: GlassLayerProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  // Vehiql: glass starts near the screen, one surface at a time (see glass-start.ts).
+  const [mayStart, setMayStart] = useState(false)
+  useEffect(() => {
+    const host = canvasRef.current?.parentElement
+    if (host && !disabled) return whenGlassMayStart(host, () => setMayStart(true))
+  }, [disabled])
   // The droplet mode changes without rebuilding the glass, so the change itself animates.
   const dropletRef = useRef(droplet)
   dropletRef.current = droplet
@@ -560,7 +567,7 @@ export function GlassLayer({
     const canvas = canvasRef.current
     const host = canvas?.parentElement
     const ctx = canvas?.getContext('2d')
-    const engine = disabled ? null : getGlassEngine()
+    const engine = disabled || !mayStart ? null : getGlassEngine()
     if (!canvas || !host || !ctx || !engine) return
 
     const clear = material === 'clear'
@@ -1321,7 +1328,7 @@ export function GlassLayer({
       nodRef.current = null
       unlit()
     }
-  }, [material, backdrop, live, roomX, roomY, fixedWidth, except, trigger, disabled, swell, pull])
+  }, [material, backdrop, live, roomX, roomY, fixedWidth, except, trigger, disabled, swell, pull, mayStart])
 
   return (
     <>

@@ -63,7 +63,8 @@ export default async function Home() {
 							src="/3.jpg"
 							alt="White sports car on a showroom floor"
 							fill
-							priority
+							loading="eager"
+							fetchPriority="high"
 							sizes="(max-width: 1536px) 100vw, 1536px"
 							className="object-cover object-[45%_70%]"
 						/>

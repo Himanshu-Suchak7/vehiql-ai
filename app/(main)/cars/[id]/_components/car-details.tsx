@@ -209,7 +209,8 @@ const CarDetails = ({ car, testDriveInfo }: CarDetailsProps) => {
 								alt={`${car.year} ${car.make} ${car.model}`}
 								fill
 								className="object-cover"
-								priority
+								loading="eager"
+								fetchPriority="high"
 							/>
 								<GlassCard tint={0.8} className="absolute bottom-3 right-3 flex items-center gap-1.5 tabular-nums rounded-full px-3 py-1.5 text-xs font-semibold">
 									<Expand className="h-3.5 w-3.5" />

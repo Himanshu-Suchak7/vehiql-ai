@@ -1,3 +1,5 @@
+import { canDraw, whenIdle } from './glass-device'
+
 export type Rgb = [number, number, number]
 export type Rgba = [number, number, number, number]
 
@@ -1673,17 +1675,23 @@ void main() {
 }
 `
 
-function createEngine(): GlassEngine | null {
+const compileWith = (gl: WebGL2RenderingContext) => (type: number, src: string) => {
+  const s = gl.createShader(type)
+  if (!s) return null
+  gl.shaderSource(s, src)
+  gl.compileShader(s)
+  return s
+}
+
+/**
+ * The context and its program. Compiling it takes seconds on some machines, and asking whether it
+ * linked waits for that, so where the browser can say it is still at work the answer is awaited.
+ */
+async function linkGlass() {
   const glCanvas = document.createElement('canvas')
   const gl = glCanvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false })
   if (!gl) return null
-  const compile = (type: number, src: string) => {
-    const s = gl.createShader(type)
-    if (!s) return null
-    gl.shaderSource(s, src)
-    gl.compileShader(s)
-    return s
-  }
+  const compile = compileWith(gl)
   const vs = compile(gl.VERTEX_SHADER, VERTEX)
   const fs = compile(gl.FRAGMENT_SHADER, FRAGMENT)
   const program = gl.createProgram()
@@ -1691,12 +1699,22 @@ function createEngine(): GlassEngine | null {
   gl.attachShader(program, vs)
   gl.attachShader(program, fs)
   gl.linkProgram(program)
+  const parallel = gl.getExtension('KHR_parallel_shader_compile')
+  if (parallel) {
+    gl.flush()
+    while (!gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)) await new Promise((next) => setTimeout(next, 50))
+  }
   // A shader's own status is asked for only when linking fails: every such question waits for
   // the GPU, and a program that linked has answered it.
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
     for (const s of [vs, fs]) if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn('[liquid-glass] shader failed to compile', gl.getShaderInfoLog(s))
     return null
   }
+  return { glCanvas, gl, vs, program }
+}
+
+function createEngine({ glCanvas, gl, vs, program }: NonNullable<Awaited<ReturnType<typeof linkGlass>>>): GlassEngine | null {
+  const compile = compileWith(gl)
   gl.useProgram(program)
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
@@ -3496,7 +3514,9 @@ function createEngine(): GlassEngine | null {
     }
     pulls.clear()
     startCoast()
-    engine = undefined
+    // What mounts next brings up a new one.
+    engine = null
+    starting = undefined
   })
 
   return {
@@ -3557,11 +3577,26 @@ function createEngine(): GlassEngine | null {
   }
 }
 
-let engine: GlassEngine | null | undefined
+let engine: GlassEngine | null = null
+let starting: Promise<boolean> | undefined
 
-/** The shared engine (created on first use, client only). `null` = no WebGL2: use the CSS look. */
+async function start() {
+  await new Promise<void>((next) => whenIdle(next))
+  if (!(await canDraw())) return false
+  const linked = await linkGlass()
+  if (linked) engine = createEngine(linked)
+  return !!engine
+}
+
+/** Brings the shared engine up behind the page, once. False: this device keeps the CSS look. */
+export function glassReady(): Promise<boolean> {
+  return (starting ??= start().catch((error) => {
+    console.warn('[liquid-glass] engine could not start', error)
+    return false
+  }))
+}
+
+/** The shared engine. `null` = not up yet (see `glassReady`), or not for this device: use the CSS look. */
 export function getGlassEngine(): GlassEngine | null {
-  if (typeof window === 'undefined') return null
-  if (engine === undefined) engine = createEngine()
   return engine
 }

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef } from 'react'
 
+import { whenNear } from '../../glass-start'
 import type { GlassViewHandle, GlassViewSpec, GlassViewStats } from './runtime'
 
 /**
@@ -18,17 +19,20 @@ export function useGlassCanvas(spec: GlassViewSpec) {
     const canvas = canvasRef.current
     if (!canvas) return
     let disposed = false
-    // The renderer loads lazily: it is the control's own chunk, fetched when one is on the page.
-    import('./runtime')
-      .then(({ getGlassRuntime }) => getGlassRuntime())
-      .then((runtime) => runtime.createView(canvas, () => specRef.current))
-      .then((view) => {
-        if (disposed) view.dispose()
-        else handle.current = view
-      })
-      .catch((error) => console.warn('Liquid glass renderer unavailable', error))
+    // The renderer loads lazily: it is the control's own chunk, fetched when one nears the screen.
+    const callOff = whenNear(canvas.parentElement ?? canvas, () => {
+      import('./runtime')
+        .then(({ getGlassRuntime }) => getGlassRuntime())
+        .then((runtime) => runtime.createView(canvas, () => specRef.current))
+        .then((view) => {
+          if (disposed) view.dispose()
+          else handle.current = view
+        })
+        .catch((error) => console.warn('Liquid glass renderer unavailable', error))
+    }, true)
     return () => {
       disposed = true
+      callOff()
       handle.current?.dispose()
       handle.current = null
     }

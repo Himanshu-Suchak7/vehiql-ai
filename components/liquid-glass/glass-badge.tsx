@@ -18,6 +18,7 @@ import { useEffect, useRef } from 'react'
 import { drawAround, drawDom } from './dom-snapshot'
 import { GlassStyles } from './glass-layer'
 import { getGlassEngine, rgbCss, surfaceColorOf, type GlassView, type Rgb } from './engine'
+import { useGlassReady } from './glass-start'
 
 export type GlassBadgeProps = {
   children: string
@@ -37,6 +38,7 @@ const HOVER_ACCEL = 1.6
 
 export function GlassBadge({ children, dotColor, speed = 0.4, tint = 0.82, className = '' }: GlassBadgeProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const ready = useGlassReady()
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -240,7 +242,7 @@ export function GlassBadge({ children, dotColor, speed = 0.4, tint = 0.82, class
       parent?.removeEventListener('pointerleave', leave)
       delete host.dataset.glassReady
     }
-  }, [children, dotColor, speed, tint])
+  }, [children, dotColor, speed, tint, ready])
 
   return (
     <span
